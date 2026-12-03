@@ -1,6 +1,6 @@
 ---
 name: mac-app-verify
-description: Builds and runs a verification loop for a macOS app, with a script that builds, launches, drives, and screenshots the real app so changes are proven with evidence. Requires a real macOS shell, so it runs in Claude Code on the Mac. Use when setting up verification, when asked to verify, test, or prove a Mac app change end to end, or before calling Mac UI work done.
+description: Builds and runs a verification loop for a macOS app, with a script that builds, launches, drives, and screenshots the real app so changes are proven with evidence. Requires a real macOS shell, so it runs in Claude Code on the Mac. Use when setting up verification, when asked to verify, test, or prove a Mac app change end to end, or before calling Mac UI work done, including after any macOS app change made without saying how to check it.
 ---
 
 # Mac app verification loop
@@ -26,14 +26,14 @@ Read the result and branch:
 
 ## The loop
 
-1. **Define done.** State what a finished change looks like in one sentence, observable in the running app.
+1. **Define done.** Load `MAC_RULES.md` and `FEATURES.md` if they exist. Then state what a finished change looks like in one sentence, observable in the running app.
 2. **Build the change.**
-3. **Run quick checks first.** Build, type check, lint, and focused tests. These are cheap and come before anything else.
+3. **Run quick checks first.** Build, type check, lint, `scripts/mac-lint.sh` from the `mac-assed-review` skill, and focused tests. These are cheap and come before anything else. A mac-lint hard fail is a failed check.
 4. **Run the real surface.** Run `scripts/verify.sh`. It builds, launches, drives, and captures into `.mstack/evidence/<timestamp>/` with a `manifest.md`.
-5. **Collect evidence.** Keep screenshots, logs, and exact steps that show the claim is true. A claim without evidence does not count.
-6. **Get a fresh-eyes review.** Hand the diff and the evidence folder to the `council-reviewer` agent, which did not build the change. Use the `mac-assed-review` skill for what to check and for the fallback when subagents are unavailable.
+5. **Collect evidence.** Keep screenshots, logs, and exact steps that show the claim is true. A claim without evidence does not count. Check every new capture before anyone reviews it: for more than about six screenshots, dispatch the `capture-checker` agent on the evidence folder; for fewer, check them yourself against the same list (gray traffic lights, blank panes, wrong window or appearance, a blocking alert). Recapture rejected shots. A rejected shot never counts as evidence.
+6. **Get a fresh-eyes review.** Hand the diff and the evidence folder to one `council-reviewer` agent, which did not build the change. One reviewer is enough for an ordinary change. Run a full council only for design passes and release candidates. Use the `mac-assed-review` skill for what to check and for the fallback when subagents are unavailable.
 7. **If it fails, go back to the build.** Allow at most three rounds, then stop and report what is still failing.
-8. **Stamp the report.** State what was verified, where, and what was not.
+8. **Stamp the report.** State what was verified, where, and what was not. Never call a UI result verified when it was not run. Lead with the result, then the evidence.
 9. **Record the lesson.** If the miss could recur, add one line to `MAC_RULES.md` in the project root. Prune stale rules.
 
 ## Set up the lever (first run only)

@@ -29,28 +29,42 @@ Closing the laptop lid sleeps the Mac even when the keep-awake option is on. Say
 
 Assume a session can end at any point. All state lives on disk, so a fresh session can resume:
 
-- `.mstack/hillclimb/state.json` holds the kind, stop conditions, current round, best scores, and what to do next
+- `.mstack/hillclimb/state.json` holds the kind, stop conditions, current round, baseline and best scores, each item's status and attempts, and what to do next. See `references/state.md` for the fields
 - `.mstack/hillclimb/log.md` holds the round-by-round log
 - `.mstack/evidence/` holds each round's pictures and `manifest.md`
 
-At the start of every run, look for `state.json`. If it exists, show the person the current round and best scores, and resume unless they ask to start over. Update `state.json` after every round, before starting the next. Keep log entries short, one row per round, so reading the log stays cheap.
+At the start of every run, look for `state.json`. If it exists, show the person the current round, best scores, and blocked items, and resume unless they ask to start over. Skip items marked blocked. Update `state.json` after every round, before starting the next. Keep log entries short, one row per round, so reading the log stays cheap.
 
 ## Before starting
 
-1. Load `MAC_RULES.md`, `FEATURES.md`, and `scripts/verify.sh`. If `scripts/verify.sh` is missing, run `mac-app-verify` first.
-2. Agree the stop conditions with the person: a target, a plateau rule, and a budget. Defaults: target is a mean of 9 out of 10 on every screen (design) or the person's measured goal (performance); plateau is two rounds with less than 0.1 improvement; budget is a maximum number of rounds and a time limit.
-3. State the cost in plain terms before running. A large hillclimb can take many hours or days of compute and many subagents. Get a yes before launching.
-4. Create `.mstack/hillclimb/log.md` and write one row per round.
+1. Load `MAC_RULES.md`, `FEATURES.md`, `.mstack/FIXLOG.md` if it exists, and `scripts/verify.sh`. If `scripts/verify.sh` is missing, run `mac-app-verify` first.
+2. Check `git status`. Start only from a clean, committed tree, so each change can be reverted on its own. If there are uncommitted changes, stop and ask the person to commit or stash them.
+3. Agree the stop conditions with the person: a target, a plateau rule, and a budget. Defaults: target is a mean of 9 out of 10 on every screen (design) or the person's measured goal (performance); plateau is two rounds with less than 0.1 improvement; budget is a maximum number of rounds and a time limit.
+4. State the cost in plain terms before running. A large hillclimb can take many hours or days of compute and many subagents. Get a yes before launching.
+5. Save a mac-lint baseline: run `scripts/mac-lint.sh <project> --json --output .mstack/hillclimb/lint-baseline.json` from the `mac-assed-review` skill, and record its score in `state.json`.
+6. Create `.mstack/hillclimb/log.md` and write one row per round.
+
+## Rules for every round
+
+- **One change per commit.** Each item lands as its own commit, with a message that says what the person can now do, such as "Settings opens in its own window with Command-comma". Any change can then be reverted alone.
+- **Three attempts per item.** If an item still fails after three fix rounds, mark it `blocked` in `state.json` with a note on what blocks it, revert any partial change, and move to the next item.
+- **Two metrics.** Track the council's 1 to 10 scores and the mac-lint score. After each change, run `mac-lint.sh <project> --baseline .mstack/hillclimb/lint-baseline.json --fail-on-new`. A change counts as a win only if neither metric drops: the council's overall mean does not fall, and mac-lint finds nothing new. Before reverting for new mac-lint findings, check them with the `lint-confirmer` agent (or by reading them), and revert only for confirmed ones. Otherwise revert it. A round cannot win by persuading reviewers alone.
+- **Fix log.** For each bug fixed, append an entry to `.mstack/FIXLOG.md` with the symptom, the cause, the fix, and a last line `Rule: <what to always or never do>`. When the same rule shows up a second time, promote it into `MAC_RULES.md`, which stays short.
 
 ## Design hillclimb
 
 1. **Baseline.** Capture every screen from the same host, same window size, same appearance, so before and after pictures are comparable. Record the baseline scores.
 2. **Judge.** Dispatch at least three `council-reviewer` agents in parallel, on different models when possible. Each scores every screen from 1 to 10 on each dimension in `references/scoring-rubric.md`. Compute the mean for each dimension and each screen, and an overall mean.
-3. **Pick targets.** Take the lowest-scoring screens and dimensions. Fix them in small batches.
-4. **Rebuild and recapture.** Use `scripts/verify.sh` so the pictures come from the real app on the same host.
-5. **Re-judge** with the same reviewers' rubric and the new pictures.
-6. **Log the round.** Add a row to `.mstack/hillclimb/log.md`: round number, overall mean, each dimension's mean, and the lowest screen. Keep the last round's before and after scores per screen.
-7. **Stop** when the target, plateau, or budget condition is met.
+3. **Pick targets.** Take the lowest-scoring screens and dimensions, and add each as an item in `state.json`. Work one item at a time.
+4. **Fix and commit** the item, following the rules for every round.
+5. **Rebuild and recapture.** Use `scripts/verify.sh` so the pictures come from the real app on the same host. Check the new captures with the `capture-checker` agent before the council sees them, and recapture any it rejects.
+6. **Re-judge** with the same rubric and the new pictures, and run mac-lint against the baseline. Keep or revert the change by the two-metric rule.
+7. **Log the round.** Add a row to `.mstack/hillclimb/log.md`: round number, overall mean, each dimension's mean, the mac-lint score, and the lowest screen. Keep the last round's before and after scores per screen.
+8. **Stop** when the target, plateau, or budget condition is met.
+
+### Comparison order
+
+When judging a snapshot against a reference, a written story, or the previous round, judge in this order: behavior, words and flow, layout, hierarchy, spacing and alignment, then color and details. A screen that behaves wrong is not rescued by good spacing. Match Apple's own controls in structure and behavior, not pixel for pixel. Give this order to the council reviewers with the rubric.
 
 ### Showing the person the results
 
@@ -72,8 +86,8 @@ Measure before optimizing. Never optimize on a guess.
 2. **Build the scenarios** into `scripts/verify.sh` or a sibling script so each one is repeatable. Use realistic data sizes.
 3. **Baseline.** Record numbers with Instruments (`xctrace`), `os_signpost` intervals, MetricKit data, or XCTest performance metrics. Run each scenario several times and keep the median and spread.
 4. **Profile.** Find the top cost in the slowest scenario. State the hypothesis and the evidence.
-5. **Change one thing at a time**, rebuild, and re-measure under identical conditions.
-6. **Keep a change only if the numbers improve** and nothing else regresses. Revert it otherwise.
+5. **Change one thing at a time**, commit it on its own, rebuild, and re-measure under identical conditions.
+6. **Keep a change only if the numbers improve**, nothing else regresses, and mac-lint finds nothing new. Revert it otherwise. A scenario that misses its budget after three attempts is marked blocked, as with design items.
 7. **Log each round** in `.mstack/hillclimb/log.md` with the scenario, before and after numbers, and the change.
 8. **Stop** when every scenario meets its budget, progress plateaus, or the round or time budget runs out.
 
@@ -85,4 +99,12 @@ For many screens or many scenarios, split work across subagents, one per screen 
 
 ## Report
 
-Finish with a stamped report: stop condition reached, rounds used, before and after scores or measurements, what the person should look at first, and anything left unverified.
+Finish with a milestone report:
+
+- The stop condition reached and the rounds used
+- Before and after council scores (overall and per dimension) or measurements, and the mac-lint score before and after
+- Items done, each with its commit and the snapshot or measurement that shows it
+- Items blocked, each with the reason
+- What the person should try by hand, because the loop cannot check it: shortcuts, drag and drop, VoiceOver, and anything else that needs a real person at the keyboard
+- Anything left unverified
+- Any rules promoted from `.mstack/FIXLOG.md` into `MAC_RULES.md`

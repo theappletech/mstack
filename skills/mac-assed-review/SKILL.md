@@ -21,6 +21,7 @@ David Smith's craft principles add a second layer, taste: keep improving after y
 2. Use fresh eyes. The reviewer should not be the author of the change. When Claude wrote the change, dispatch the `council-reviewer` agent, which has not seen the build process.
 3. Judge idiom, not framework. Check how the app behaves. Electron, Catalyst, and iOS-style SwiftUI often fail on behavior, and AppKit apps can fail too.
 4. Turn each recurring miss into a written rule.
+5. Use numbers, not adjectives. Compute contrast from color values in code or a sampled pixel, never by eye from a compressed screenshot. If a value cannot be measured, say what is needed to measure it.
 
 ## Two modes
 
@@ -43,8 +44,8 @@ Screenshots the person pastes or attaches are first-class evidence, in either mo
 A recording shows what a screenshot cannot: menus opening, keyboard use, resizing, transitions, Undo, and how the app responds. Treat it as first-class evidence, like a pasted screenshot. It does not count as a verified build unless a manifest says which build it came from.
 
 1. Check for a way to read video. If a shell is available, check for `ffmpeg`. If it is missing, say so, and offer to install it (`brew install ffmpeg` on the Mac) or ask for key frames instead. If no video tool exists at all, say that the recording cannot be read and ask for screenshots of the key moments.
-2. Extract frames to files, so `council-reviewer` agents can read them too. When the project is connected, put them in `.mstack/evidence/<timestamp>/frames/`, for example `ffmpeg -i recording.mov -vf fps=1,scale=1280:-1 frames/f_%04d.png`. Use one frame per second for a long clip and two or more for a short one. At one frame per second, frame N is about N seconds in. Look at about 40 frames at a time, then extract denser frames around anything interesting, such as a menu opening, a resize, or a transition.
-3. Build a short timeline of what happens, with timestamps, before judging anything.
+2. Extract frames to files with `scripts/extract-frames.sh <recording> <folder>` from this skill's folder, so `council-reviewer` agents can read them too. When the project is connected, use `.mstack/evidence/<timestamp>/frames/`. The script picks a frame rate from the clip length (2 per second up to 30 seconds, 1 up to five minutes), and writes contact sheets of 16 labeled frames plus `index.md`, which gives every frame's time. For a denser look at one moment, run it again into a new folder with `--start`, `--end`, and a higher `--fps`.
+3. Build a short timeline of what happens, with timestamps from `index.md`, before judging anything. For a recording longer than about 20 seconds, dispatch the `recording-reader` agent with the recording, an output folder, and the script's path. It reads the contact sheets on a small model and returns the timeline, the moments worth a look, and the frame files for each. Open only those frames yourself. For a short clip, or when subagents are unavailable, read the contact sheets inline.
 4. Cite timestamps in findings, such as "0:14, the Settings window opens as a tab inside the main window".
 5. Ignore audio. Do not judge smoothness or dropped frames from sampled frames. An animation can look abrupt from a few frames, but frame rate needs measurement, so mark performance not evidenced and point to `mac-hillclimb` for real numbers.
 
@@ -58,13 +59,21 @@ To tell which mode applies, run `scripts/preflight.sh` from the `mac-app-verify`
 
 Write one sentence describing a correct result, for example: "A Markdown editor a BBEdit user would call at home on the Mac." Confirm scope: whole app, one screen, or one diff.
 
+Name the app's type (document-based, library plus editor, utility, menu bar app, or pro tool) and weigh the lenses by it, as the top of `references/mac-lenses.md` describes. For a whole-app review, work from a command map: every feature with its menu path and shortcut. Read it from `FEATURES.md` if the project has one. Otherwise derive it from the menu bar evidence or the `.commands` code, and offer to save it to `FEATURES.md`.
+
 ### 2. Orient
 
 Identify the stack (AppKit, SwiftUI, Catalyst, Electron, web view), the deployment target, and whether the app is sandboxed. Read the Info.plist and entitlements. Look for `MAC_RULES.md` in the project root and load it before reviewing.
 
+When source code is available, in either mode, run the static pass before any build or screenshot: `scripts/mac-lint.sh <project folder>` from this skill's folder. It needs only Python 3, so it runs in Cowork and chat sandboxes as well as on the Mac. It prints `file:line` findings and a 0 to 100 nativeness score, reads the deployment target from the project and skips rules the target cannot use, and exits 1 only on hard fails (SwiftUI names that do not exist). Add `--json --output .mstack/lint.json` to keep a report for later comparison.
+
+The script matches source text, not Swift semantics, so read the view behind each warning before reporting it. Candidates are questions to check by reading, not findings. When a warning is wrong for this app, or the person rejects it, add `// mac-lint: ignore <rule>` with a short reason on that line, or list the rule under `disable` in `.mac-lint.json` at the project root (keys: `disable`, `target`, `exclude`). Rule ids, fixes, and weights live in `references/mac-lint/`.
+
+When mac-lint reports more than about 10 warnings, dispatch `lint-confirmer` agents to check them against the source, one per group of files, in parallel. Pass each one the project root, the JSON report, the files or rules to cover, the path to `references/mac-lint/rules.json`, and `MAC_RULES.md`. Report confirmed findings, and read the unsure ones yourself. For false positives, offer the suppression lines the agent suggests, and add them only when the person agrees. With 10 or fewer warnings, or when subagents are unavailable, read the views inline.
+
 ### 3. Run quick checks first
 
-Full mode only. Build, type check, lint, and run the focused tests. If these fail, stop and report. Do not review UI on a broken build. If the project has `scripts/verify.sh`, use it. Otherwise use the `mac-app-verify` skill to set one up.
+Full mode only. Build, type check, lint, and run the focused tests. A mac-lint hard fail counts as a failed check. If these fail, stop and report. Do not review UI on a broken build. If the project has `scripts/verify.sh`, use it. Otherwise use the `mac-app-verify` skill to set one up.
 
 ### 4. Run the real thing
 
@@ -72,13 +81,15 @@ Full mode only. Run `scripts/verify.sh` so the screenshots land in `.mstack/evid
 
 In evidence mode, use any pasted or attached screenshots and recordings first. If there are none, read the newest folder in `.mstack/evidence/` and its `manifest.md`. Check the commit and date against the change under review. If the evidence is stale, say so.
 
+In either mode, do not review a capture that misleads. Gray traffic lights mean an inactive window, blank panes usually mean a missing Screen Recording grant, and either one is a capture problem, not a UI finding. For an evidence folder with more than about six screenshots, dispatch the `capture-checker` agent first and review only the shots it passes, carrying its notes into the review.
+
 ### 5. Apply the Mac lenses
 
-Read `references/mac-lenses.md` for the full checklist. Mark each lens pass, concern, fail, or not evidenced, with the evidence for each mark. The lenses are: windows and documents, menu bar and commands, Settings, keyboard, text and system services, automation, chrome and layout, iOS-isms, appearance, accessibility, performance feel, restraint and defaults, and platform hygiene.
+Read `references/mac-lenses.md` for the full checklist. Mark each lens pass, concern, fail, or not evidenced, with the evidence for each mark. The lenses are: windows and documents, menu bar and commands, Settings, keyboard, text and system services, automation, chrome and layout, iOS-isms, appearance, accessibility, content and writing, performance feel, restraint and defaults, and platform hygiene.
 
 ### 6. Run a council for high-stakes reviews
 
-For a design pass, a whole-app review, or a release candidate, run a council:
+For a design pass, a whole-app review, or a release candidate, run a council. For a single screen or a quick look, skip it unless the person asks:
 
 1. Choose the council size. The default is three. The person can set any size from one to five, and each reviewer costs roughly one more review of tokens. Then run the first rung of this ladder that works:
    - **Rung 1, parallel and multi-model:** dispatch the reviewers as `council-reviewer` agents in parallel, each with a different model chosen per dispatch (in Claude Code, pass the model on each call). Pick models the session offers, and prefer different sizes or families over three copies of one.
@@ -87,10 +98,10 @@ For a design pass, a whole-app review, or a release candidate, run a council:
    Each council-reviewer reports the model it actually ran on. Record those in the report, and do not assume a requested model was honored. Label a rung 3 result "single-model council" in the report, because its scores are less independent.
 2. Give each the screenshots, the lenses file, `MAC_RULES.md`, and the rubric in `../mac-hillclimb/references/scoring-rubric.md`. Ask for a 1 to 10 score per screen on each dimension, with reasons.
 3. Average the scores across reviewers for each screen and dimension, and report the overall score alongside the dimension scores.
-4. Fix the lowest-scoring screens, rebuild, recapture from the same host, and review again until every screen averages at least 9.
-5. Stop after three rounds. Hand the remaining items to the person with the evidence.
+4. By default, stop here: report the scores, fix list, and prompt, and change no code. Only when the person asked for a design pass, in full mode, fix the lowest-scoring screens, rebuild, recapture from the same host, and review again until every screen averages at least 9.
+5. In that case, stop after three rounds. Hand the remaining items to the person with the evidence.
 
-Produce before and after cards, as a PDF when practical, with a plain headline, the paired pictures, a short note on what changed, and the scores before and after. The person can reject any decision. Record rejections in `MAC_RULES.md`. Council scores are advice. The person decides.
+When a design pass changed screens, produce before and after cards, as a PDF when practical, with a plain headline, the paired pictures, a short note on what changed, and the scores before and after. The person can reject any decision. Record rejections in `MAC_RULES.md`. Council scores are advice. The person decides.
 
 For a long improvement loop (many rounds, or performance work), use the `mac-hillclimb` skill instead. Its budget and stop rules replace the three-round cap.
 
@@ -106,6 +117,8 @@ Every finding must be something a developer can start on without a follow-up que
 - **How to verify:** one check to run in the app, or the `verify.sh` step that proves it on the runtime surface.
 
 Sort by severity (blocks release, should fix, polish), then by effort within each, so cheap, high-impact fixes rise to the top. Name the three to do first. If the stack is known, name the likely mechanism from the table at the end of `references/mac-lenses.md`. If it is not, give the behavior and mention both the SwiftUI and AppKit routes. Do not invent a fix for something you could not see. If the cause is unclear, say what to look at first.
+
+When a finding rests on Apple's guidance or on an API's availability, cite Apple's documentation, written as `Page › Heading`. Read the page before citing it, and label anything without a citation as judgment. For more than about three such claims, dispatch the `doc-citer` agent with the list. It fetches Apple's documentation data and returns supported, contradicted, or not found for each claim, with the citation and the macOS version an API needs. For one or two, fetch the pages yourself the same way.
 
 ### 8. Report
 
@@ -134,7 +147,7 @@ Then a horizontal rule, and three plain sections with no voice:
 
 6. **Fix list:** a table with columns for priority (blocks release, should fix, polish), fix, where, effort, and how to verify. Mark the three to do first.
 7. **Prompt for your coding agent:** one block the person can paste into Claude Code. Write it as instructions in priority order, with the expected behavior for each fix and the check that confirms it. Name the stack (SwiftUI or AppKit, whichever the project uses). Tell the agent to make the code changes only, scoped to each fix, to list the files it changed for each fix, and to flag any fix it was unsure about. On the runtime surface, tell it to finish by running `/mstack:mac-app-verify`. Otherwise tell it not to launch, run, or test the app, because the person verifies separately.
-8. **Scorecard:** one line per screen with its 1 to 10 score, the council's dimension means if a council ran (with the reviewer models and the ladder rung used), and the lenses marked not evidenced. Do not score a screen with no picture or code.
+8. **Scorecard:** one line per screen with its 1 to 10 score, the council's dimension means if a council ran (with the reviewer models and the ladder rung used), and the lenses marked not evidenced. Do not score a screen with no picture or code. If mac-lint ran, add one line with its score, band, and hard fail count. It sits beside the 1 to 10 judgment, never in place of it.
 
 Keep the prose to a screen or two for one screen, and longer only for a whole-app review. Cut anything that does not change what the person does next.
 
@@ -146,5 +159,6 @@ Update `MAC_RULES.md` in the project root. Add one line for each finding that co
 
 - Propose edits. Do not rewrite code during review unless asked.
 - Do not mark a lens as passed without evidence.
+- `lint-confirmer`, `recording-reader`, `capture-checker`, and `doc-citer` run on a small model and describe or check; they never judge or score. Record the model each one reports, since a requested model is not always the one that ran.
 - Do not call an app un-Mac-like because of its framework alone, or fail a custom control only for being custom. Fail it for breaking standard behavior or clarity.
 - No official Mac-assed checklist exists. Treat the lenses as a starting set and extend them from the person's own taste and misses.

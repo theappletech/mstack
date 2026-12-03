@@ -1,0 +1,230 @@
+{
+  "_about": "Rule metadata for mac-lint. Detection logic lives in scripts/mac-lint.py; this file holds names, severities, categories, fixes, and the macOS version each fix needs. The nat-01 to nat-15 smell list is adapted from yigitkonur/plugin-swiftui (MIT), audit-swiftui-macos-nativeness, rewritten for mstack. On 2026-12-02 these floors were checked against Apple's documentation data: nat-03 (focusable, 12.0), nat-05 (pointerStyle, 15.0), nat-06 (formStyle, 13.0), and nat-10 (defaultSize and windowResizability, 13.0). The others are unchecked; recheck them with the doc-citer agent before relying on gating for old targets.",
+  "severities": {
+    "fail": "Hard fail. Exit code 1. Not part of the score.",
+    "warning": "Confirmed by the script's heuristics. Scored.",
+    "advisory": "Worth a look. Scored at a lower weight.",
+    "candidate": "The script cannot tell. Read the view before reporting it. Not scored."
+  },
+  "categories": {
+    "pointer": {
+      "label": "pointer and hover",
+      "warning": 3,
+      "advisory": 2,
+      "cap": 20
+    },
+    "controls": {
+      "label": "controls and forms",
+      "warning": 3,
+      "advisory": 2,
+      "cap": 20
+    },
+    "windows": {
+      "label": "grid and windows",
+      "warning": 4,
+      "advisory": 2,
+      "cap": 20
+    },
+    "navigation": {
+      "label": "navigation shell",
+      "warning": 5,
+      "advisory": 3,
+      "cap": 20
+    },
+    "menus": {
+      "label": "menus and scenes",
+      "warning": 6,
+      "advisory": 3,
+      "cap": 20
+    },
+    "appearance": {
+      "label": "appearance",
+      "warning": 2,
+      "advisory": 1,
+      "cap": 10
+    },
+    "accessibility": {
+      "label": "accessibility",
+      "warning": 3,
+      "advisory": 2,
+      "cap": 15
+    },
+    "layout": {
+      "label": "layout",
+      "warning": 1,
+      "advisory": 1,
+      "cap": 5
+    }
+  },
+  "bands": [
+    {
+      "min": 90,
+      "label": "native"
+    },
+    {
+      "min": 75,
+      "label": "polish"
+    },
+    {
+      "min": 50,
+      "label": "iOS-flavored"
+    },
+    {
+      "min": 25,
+      "label": "iPad app in a window"
+    },
+    {
+      "min": 0,
+      "label": "un-Mac-ified port"
+    }
+  ],
+  "rules": {
+    "nat-01": {
+      "severity": "warning",
+      "category": "pointer",
+      "floor": "10.15",
+      "title": "Tappable custom view has no hover feedback",
+      "fix": "Add .onHover to show a hover state (highlight or cursor change). If the control appears only on hover, also add .accessibilityAction(named:) so VoiceOver can reach it."
+    },
+    "nat-02": {
+      "severity": "warning",
+      "category": "pointer",
+      "floor": "11.0",
+      "title": "Icon-only button has no .help tooltip",
+      "fix": "Add .help(\"...\") naming the action, and an accessibility label if the image has none."
+    },
+    "nat-03": {
+      "severity": "warning",
+      "category": "controls",
+      "floor": "12.0",
+      "title": "View handles keys but cannot take focus",
+      "fix": "Add .focusable() and track focus with @FocusState so the view shows a focus ring and receives keys."
+    },
+    "nat-04": {
+      "severity": "warning",
+      "category": "pointer",
+      "floor": "10.15",
+      "title": "Rows with actions have no context menu",
+      "fix": "Add .contextMenu with the row's actions (Rename, Delete, Show in Finder) so right-click works."
+    },
+    "nat-05": {
+      "severity": "advisory",
+      "category": "pointer",
+      "floor": "15.0",
+      "title": "Draggable view has no pointer style",
+      "fix": "Add .pointerStyle(.grabIdle) and .grabActive while dragging, or set an NSCursor on hover."
+    },
+    "nat-06": {
+      "severity": "warning",
+      "category": "controls",
+      "floor": "13.0",
+      "title": "Form has no form style",
+      "fix": "Add .formStyle(.grouped) so settings and inspectors get Mac row layout."
+    },
+    "nat-07": {
+      "severity": "candidate",
+      "category": "controls",
+      "floor": "10.15",
+      "title": "Dense control panel at default control size",
+      "fix": "Consider .controlSize(.small) for inspectors and dense panels. Regular size is right for most windows."
+    },
+    "nat-08": {
+      "severity": "candidate",
+      "category": "windows",
+      "floor": "12.0",
+      "title": "List of multi-column rows may want a Table",
+      "fix": "If rows show several fields, use Table with sortable columns."
+    },
+    "nat-09": {
+      "severity": "warning",
+      "category": "windows",
+      "floor": "10.15",
+      "title": "Window content has no minimum or ideal size",
+      "fix": "Add .frame(minWidth:minHeight:) to the window's root view, or column widths with navigationSplitViewColumnWidth(min:ideal:max:)."
+    },
+    "nat-10": {
+      "severity": "warning",
+      "category": "windows",
+      "floor": "13.0",
+      "title": "Scene has no default size or resizability",
+      "fix": "Add .defaultSize(width:height:) and, where it fits, .windowResizability(.contentMinSize) to the scene."
+    },
+    "nat-11": {
+      "severity": "warning",
+      "category": "navigation",
+      "floor": "13.0",
+      "title": "Window shell is a navigation stack",
+      "fix": "Use NavigationSplitView (sidebar and detail) as the window's top-level shell. NavigationView is deprecated."
+    },
+    "nat-12": {
+      "severity": "warning",
+      "category": "navigation",
+      "floor": "10.15",
+      "title": "iOS navigation bar API",
+      "fix": "Use .navigationTitle and toolbar placements that exist on the Mac (.automatic, .primaryAction, .navigation), or wrap the code in #if os(iOS)."
+    },
+    "nat-13": {
+      "severity": "warning",
+      "category": "menus",
+      "floor": "11.0",
+      "title": "App adds no menu commands",
+      "fix": "Add .commands { } with CommandGroup or CommandMenu so every action has a menu item and shortcut."
+    },
+    "nat-14": {
+      "severity": "warning",
+      "category": "menus",
+      "floor": "11.0",
+      "title": "App has no Settings scene",
+      "fix": "Add a Settings { } scene so Command-comma opens a real Settings window."
+    },
+    "nat-14b": {
+      "severity": "advisory",
+      "category": "menus",
+      "floor": "13.0",
+      "title": "Menu bar item built with NSStatusItem",
+      "fix": "Consider MenuBarExtra. Keep NSStatusItem if you need behavior MenuBarExtra lacks, and suppress this rule."
+    },
+    "nat-15": {
+      "severity": "advisory",
+      "category": "pointer",
+      "floor": "10.15",
+      "title": "Swipe actions are the only row actions",
+      "fix": "Add the same actions to a .contextMenu, and Delete to .onDeleteCommand."
+    },
+    "mac-color": {
+      "severity": "warning",
+      "category": "appearance",
+      "floor": "10.15",
+      "title": "Hard-coded color value",
+      "fix": "Use a semantic color (.primary, .secondary, Color(nsColor: .windowBackgroundColor), the accent color) or an asset catalog color with light and dark variants."
+    },
+    "mac-color-bw": {
+      "severity": "advisory",
+      "category": "appearance",
+      "floor": "10.15",
+      "title": "Fixed black or white",
+      "fix": "Black and white do not adapt to dark mode. Use .primary or a semantic color, or suppress if the fixed value is intentional (a shadow or tint)."
+    },
+    "mac-font": {
+      "severity": "advisory",
+      "category": "appearance",
+      "floor": "10.15",
+      "title": "Hard-coded font size",
+      "fix": "Prefer a text style (.body, .headline, .caption) so sizes stay consistent with the system. macOS has no Dynamic Type, so this is a consistency issue, not an accessibility one. Font.custom takes relativeTo:."
+    },
+    "mac-tap-a11y": {
+      "severity": "warning",
+      "category": "accessibility",
+      "floor": "10.15",
+      "title": "Tap gesture without the button trait",
+      "fix": "Prefer a Button with .buttonStyle(.plain). Otherwise add .accessibilityAddTraits(.isButton) and an .accessibilityAction."
+    },
+    "mac-offset": {
+      "severity": "advisory",
+      "category": "layout",
+      "floor": "10.15",
+      "title": "Offset or position used for layout",
+      "fix": "Lay out with stacks, Grid, spacing and alignment. Offset is fine for animations and small visual nudges; suppress it there."
+    }
+  }
+}

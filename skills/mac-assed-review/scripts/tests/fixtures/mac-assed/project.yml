@@ -1,0 +1,6 @@
+name: Tidy
+targets:
+  Tidy:
+    type: application
+    platform: macOS
+    deploymentTarget: "15.0"

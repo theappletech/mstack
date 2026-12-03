@@ -20,8 +20,9 @@ Projects can add or drop dimensions. Record the list in `MAC_RULES.md` so every 
 - Report both the overall score and the dimension scores before and after each round, for example: overall 6.9 to 7.9, hierarchy 6.7 to 7.8, spacing 7.1 to 7.8.
 - Reviewers score from pictures only. They are not told which picture is before or after when judging a pair.
 - Flag any dimension where reviewers disagree by more than 2 points. Disagreement is a finding, not noise.
+- Record the mac-lint score beside the council's overall score each round. It is a separate, deterministic check, not a seventh dimension, and it is never averaged in.
 
 ## Round log row
 
-| Round | Overall | Hierarchy | Spacing | Idiom | Clarity | Consistency | Appearance | Lowest screen |
-| ----- | ------- | --------- | ------- | ----- | ------- | ----------- | ---------- | ------------- |
+| Round | Overall | Hierarchy | Spacing | Idiom | Clarity | Consistency | Appearance | mac-lint | Lowest screen |
+| ----- | ------- | --------- | ------- | ----- | ------- | ----------- | ---------- | -------- | ------------- |

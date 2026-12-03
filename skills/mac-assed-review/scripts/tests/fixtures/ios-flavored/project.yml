@@ -1,0 +1,6 @@
+name: Flavored
+targets:
+  Flavored:
+    type: application
+    platform: macOS
+    deploymentTarget: "14.0"

@@ -1,0 +1,15 @@
+{
+  "_about": "SwiftUI names that AI-written code often invents. Any match is a hard fail. Seeded from yigitkonur/plugin-swiftui (MIT), hallucination-blacklist.md, as summarized in the mstack findings doc (2026-12-02), rewritten as regular expressions. Glass.interactive(_:) is real on macOS 26 and must not be added here. Recheck entries against Apple's documentation when a new macOS ships.",
+  "entries": [
+    {"id": "inv-01", "pattern": "\\.glassBackground\\s*\\(", "use": ".glassEffect(_:in:) (macOS 26)"},
+    {"id": "inv-02", "pattern": "\\.liquidGlass\\s*\\(", "use": ".glassEffect(_:in:) (macOS 26)"},
+    {"id": "inv-03", "pattern": "\\bLiquidGlassView\\b", "use": "GlassEffectContainer"},
+    {"id": "inv-04", "pattern": "\\bGlassContainer\\b", "use": "GlassEffectContainer"},
+    {"id": "inv-05", "pattern": "\\.material\\s*\\(\\s*\\.glass\\s*\\)", "use": ".glassEffect(.regular, in:)"},
+    {"id": "inv-06", "pattern": "\\.glassEffect\\s*\\(\\s*\\.liquid\\b", "use": ".glassEffect(.regular, in:). Glass has .regular, .clear, and .identity"},
+    {"id": "inv-07", "pattern": "\\.buttonStyle\\s*\\(\\s*\\.liquidGlass\\s*\\)", "use": ".buttonStyle(.glass) or .buttonStyle(.glassProminent)"},
+    {"id": "inv-08", "pattern": "\\.glassBackgroundEffect\\s*\\(", "use": ".glassEffect. glassBackgroundEffect is visionOS only"},
+    {"id": "inv-09", "pattern": "@FocusedDocument\\b", "use": "a custom FocusedValues key read with @FocusedValue"},
+    {"id": "inv-10", "pattern": "PointerStyle\\.grabbing\\b|\\.pointerStyle\\s*\\(\\s*\\.grabbing\\b", "use": ".grabActive or .grabIdle (macOS 15)"}
+  ]
+}
