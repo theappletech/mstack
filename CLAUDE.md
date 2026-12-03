@@ -11,7 +11,7 @@ sh skills/mac-assed-review/scripts/mac-lint.sh <path to a Swift project>
 git archive --format=zip -o ../mstack.zip HEAD
 ```
 
-Run the tests after any change to `mac-lint.py`, `rules.json`, `invented-api.json`, or the fixtures. Build the zip only from committed files.
+Run the tests after any change to `mac-lint.py`, `deprecation-hook.py`, `rules.json`, `invented-api.json`, `deprecated-names.json`, or the fixtures. Build the zip only from committed files.
 
 ## Rules
 

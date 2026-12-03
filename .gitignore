@@ -2,3 +2,4 @@
 *.zip
 *.plugin
 .mstack/
+__pycache__/

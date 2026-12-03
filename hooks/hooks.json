@@ -1,0 +1,18 @@
+{
+  "description": "mstack: after a Swift edit, note any deprecated SwiftUI names in the new code and their replacements. Advisory only; never blocks.",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["-I", "${CLAUDE_PLUGIN_ROOT}/skills/mac-assed-review/scripts/deprecation-hook.py"],
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

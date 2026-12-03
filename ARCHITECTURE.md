@@ -56,6 +56,7 @@ flowchart LR
 | `mac-lint.sh`, `mac-lint.py` | Script | `skills/mac-assed-review/scripts/` | Python 3.9 or later, macOS or Linux |
 | `extract-frames.sh` | Script | `skills/mac-assed-review/scripts/` | bash 3.2 or later with ffmpeg |
 | `preflight.sh` | Script | `skills/mac-app-verify/scripts/` | Anywhere (reports the surface) |
+| `deprecation-hook.py`, `hooks/hooks.json` | PostToolUse hook | `skills/mac-assed-review/scripts/`, `hooks/` | Python 3.9 or later, wherever plugin hooks run |
 | `verify.template.sh` | Template | `skills/mac-app-verify/scripts/` | macOS shell, once copied into the project |
 | Five agents | Subagents | `agents/` | Wherever the session can dispatch subagents |
 
@@ -168,6 +169,17 @@ mac-lint matches source text; it does not parse Swift. It trades precision for r
 
 **Known limits.** Large apps hit category caps, so compare one app over time rather than apps with each other. Modifiers applied through custom view modifiers in other files are invisible to the per-view checks; that is what `lint-confirmer` is for. Five floors are confirmed against Apple's documentation data (noted in `rules.json`); the rest should be rechecked with `doc-citer`.
 
+## Deprecation hook
+
+`hooks/hooks.json` runs `deprecation-hook.py` after every `Edit`, `Write`, or `MultiEdit`, with a 10 second timeout. The script:
+
+1. Reads the hook event from stdin and stops quietly unless the file is `.swift` and exists. Bad input, an error, or an opt-out also ends it silently with exit 0, so it can never break an edit.
+2. Takes only the text just written (`content`, `new_string`, or each edit's `new_string`), so it comments on new code, not on what was already in the file.
+3. Finds the project root by walking up to `.mac-lint.json`, an `.xcodeproj`, `project.yml`, `Package.swift`, or `.git`, then reads the config and the deployment target with mac-lint's own functions.
+4. Masks the new text the same way mac-lint does, then matches each entry in `deprecated-names.json`. Three entries (`onChange(of:perform:)`, `animation(_:)` without a value, and `alert(isPresented:content:)`) need code because a plain pattern would also catch the current overloads.
+5. Skips entries whose replacement needs a newer macOS than the target, and lines with a `mac-lint: ignore` comment.
+6. Prints `hookSpecificOutput.additionalContext` for `PostToolUse`: one factual line per finding, with the file's line number, at most ten.
+
 ## The `.mstack` contract
 
 Everything a skill hands to another skill, an agent, or a later session goes through files in the project. A session that cannot run a Mac shell can still review what is there.
@@ -184,7 +196,7 @@ Everything a skill hands to another skill, an agent, or a later session goes thr
 | `.mstack/FIXLOG.md` | Hillclimb, one entry per fixed bug | Hillclimb, when promoting rules |
 | `MAC_RULES.md` | Review, verify, hillclimb | Every skill and the council |
 | `FEATURES.md` | Verify, review (command map) | Every skill |
-| `.mac-lint.json` | The person | mac-lint |
+| `.mac-lint.json` | The person | mac-lint, the deprecation hook |
 
 ## Constraints to keep
 
@@ -204,6 +216,8 @@ Everything a skill hands to another skill, an agent, or a later session goes thr
 
 **Add an invented API.** Add an entry to `invented-api.json` with a pattern and the real replacement. Confirm the replacement exists with `doc-citer` first.
 
+**Add a deprecated name.** Check the deprecated symbol's `deprecatedAt` and named replacement, and the replacement's `introducedAt`, in Apple's documentation data. Add an entry to `deprecated-names.json`. Use `kind: regex` when a pattern cannot match a current overload; otherwise use `kind: special` and add the logic to `special_matches` in `deprecation-hook.py`. Add a line to the hook test in `run_tests.py`.
+
 **Add an agent.** Create `agents/<name>.md` with `name`, `description`, `tools`, and `model` in the frontmatter, two examples, inputs, steps, and an output format that starts with the model line. Prefer read-only tools. Then wire it into the skill that dispatches it with a threshold and an inline fallback, and add it to the README and this file.
 
 **Add a lens.** Add bullets to the matching lens in `skills/mac-assed-review/references/mac-lenses.md`. Create a new lens only when nothing existing fits, and add it to the lens list in the skill's step 5 and to the app-type table if it matters more for some types.
@@ -214,6 +228,5 @@ From the findings brief, still to do:
 
 - **Snapshot mode and hang fixes** (item 1): capture the app's own window with `screencapture -l` instead of the full screen, run against a seeded store in `/tmp`, clear saved application state first, and wake the display. `verify.template.sh` still captures the full screen today. Needs the Mac to test.
 - **Self-test and menu audit** (item 2): a `--selftest` launch flag, a menu audit that walks `NSApp.mainMenu` against the command map in `FEATURES.md`, and real key events in tests. Needs the Mac, and code in the app itself.
-- **Deprecation hook** (item 4): a non-blocking `PostToolUse` hook that flags deprecated SwiftUI names after a `.swift` edit, with an opt-out. Could share mac-lint's rules folder.
 - **Local HIG cache** (item 7): a script that saves Human Interface Guidelines pages as Markdown under `.mstack/hig-cache/` for `doc-citer`.
 - **Packaging** (item 8): `THIRD_PARTY_NOTICES.md` for the MIT sources, a version bump, a `marketplace.json` for installing from the repository, and `claude plugin validate`.

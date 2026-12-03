@@ -26,6 +26,7 @@ Claude picks the skill from the request. Questions about feel, polish, or whethe
 | `mac-app-verify` | Yes, needs Xcode and permissions | No. Hands off to Claude Code |
 | `mac-hillclimb` | Yes. For long runs use a kept-awake terminal or a local routine | No. Hands off to Claude Code |
 | Haiku agents (`lint-confirmer`, `recording-reader`, `capture-checker`, `doc-citer`) | Yes, on Haiku | Load in Cowork, but whether the model setting is honored there is not documented. The skills do the same work inline when subagents are unavailable |
+| Deprecation hook | Yes, after every Swift edit | Untested. Whether plugin hooks run during a Cowork session is not documented |
 | `council-reviewer` agent | Parallel, one model per dispatch | Loads in Cowork, but model choice per subagent is not documented. Falls back to sequential passes in chat |
 
 The split follows from how those surfaces work. Cowork's shell runs in a cloud sandbox or a Linux VM, never in macOS on your Mac, so `xcodebuild`, `screencapture`, `osascript`, and `xctrace` cannot run there. Computer use acts on the real desktop but cannot type into Terminal or Xcode.
@@ -50,6 +51,10 @@ The split follows from how those surfaces work. Cowork's shell runs in a cloud s
 
 All agents are read-only except `recording-reader`, which writes frames, and `doc-citer`, which fetches web pages. Each reports the model it actually ran on. The Haiku agents describe or check; they never judge or score.
 
+### Hook
+
+After Claude edits, writes, or multi-edits a `.swift` file, a `PostToolUse` hook checks only the text that was just written for deprecated SwiftUI names, such as `foregroundColor(_:)` or `NavigationView`, and adds a note for Claude with each replacement and the macOS version it needs. It skips comments, strings, `#if os(iOS)` code, and replacements your deployment target cannot use, and it never blocks an edit. The list lives in `references/mac-lint/deprecated-names.json`; every entry was checked against Apple's documentation data.
+
 ### Scripts
 
 | Script | Where | What it does |
@@ -57,6 +62,7 @@ All agents are read-only except `recording-reader`, which writes frames, and `do
 | `mac-lint.sh` | `skills/mac-assed-review/scripts/` | Static pass over Swift source: missing Mac affordances, iOS-only APIs, hard-coded colors and fonts, invented SwiftUI names. Prints `file:line` findings and a 0 to 100 score; exits 1 only on invented APIs, or on new findings with `--baseline` and `--fail-on-new` |
 | `extract-frames.sh` | `skills/mac-assed-review/scripts/` | Turns a recording into frames, 16-frame contact sheets, and an index of frame times |
 | `preflight.sh` | `skills/mac-app-verify/scripts/` | Prints JSON saying whether this shell can run verification; exits 0 only when ready |
+| `deprecation-hook.py` | `skills/mac-assed-review/scripts/`, run by `hooks/hooks.json` | After Claude edits a `.swift` file, notes deprecated SwiftUI names in the new code and their replacements. Never blocks the edit |
 | `verify.template.sh` | `skills/mac-app-verify/scripts/` | Copied into your project as `scripts/verify.sh`; builds, launches, drives, and captures into `.mstack/evidence/` |
 
 ## Requirements
@@ -89,7 +95,7 @@ python3 skills/mac-assed-review/scripts/tests/run_tests.py
 claude plugin validate .
 ```
 
-The first runs mac-lint against two sample projects, one iOS-flavored and one Mac-assed, and checks suppressions, baselines, and target gating. The second checks the plugin's structure.
+The first runs mac-lint against two sample projects, one iOS-flavored and one Mac-assed, checks suppressions, baselines, and target gating, and feeds the deprecation hook sample edits. The second checks the plugin's structure.
 
 ## Configuring mac-lint in your project
 
@@ -105,9 +111,12 @@ Or add `.mac-lint.json` at the project root:
 {
   "target": "27.0",
   "disable": ["mac-offset"],
-  "exclude": ["Generated/"]
+  "exclude": ["Generated/"],
+  "deprecation_hook": true
 }
 ```
+
+Set `"deprecation_hook": false` to turn off the deprecation hook for the project, or set `MSTACK_DEPRECATION_HOOK=off` in the environment to turn it off everywhere. Disabled ids such as `dep-05` apply to the hook too.
 
 Rule ids, fixes, and weights live in `skills/mac-assed-review/references/mac-lint/rules.json`.
 
