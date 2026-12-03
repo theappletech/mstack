@@ -80,7 +80,7 @@ Build the zip from the repository root, which packages only tracked files:
 git archive --format=zip -o ../mstack.zip HEAD
 ```
 
-Then upload `mstack.zip` in Customize, then Plugins, then Add, then Upload plugin. The upload handler accepts `.zip`, so use the zip, not a renamed `.plugin` file. Skills install on your account and appear in Claude Code as synced plugin skills at the next session start. Installing straight from this repository as a marketplace needs a `marketplace.json`, which is not included yet.
+Then upload `mstack.zip` in Customize, then Plugins, then Add, then Upload plugin. The upload handler accepts `.zip`. A `.plugin` file of the same contents, sent in a Claude chat, shows an install card instead. Skills install on your account and appear in Claude Code as synced plugin skills at the next session start. Installing straight from this repository as a marketplace needs a `marketplace.json`, which is not included yet.
 
 ## Testing the plugin
 
