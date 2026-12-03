@@ -1,6 +1,6 @@
 # mstack architecture
 
-This document explains how mstack is put together: what each part does, how work flows between them, what files they share, and the rules to keep when changing it. The [README](README.md) covers what to ask for and how to install.
+This document explains how mstack is put together: what each part does, how work flows between them, what files they share, and the rules to keep when changing it. The [README](README.md) covers what to ask for and how to install. Working notes for Claude sessions on this repository are in [CLAUDE.md](CLAUDE.md).
 
 ## Design principles
 
