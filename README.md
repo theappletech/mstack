@@ -1,56 +1,127 @@
 # mstack
 
-A plugin for developing native macOS apps that feel like Mac apps, and for proving changes work with evidence.
+A Claude plugin for developing native macOS apps that feel like Mac apps, and for proving each change works with evidence. It reviews screens, recordings, and code for Mac-assed quality, checks Swift source for missing Mac conventions, verifies changes in the running app, and runs long improvement loops.
+
+For how the pieces fit together and how to extend them, see [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## What to ask for
+
+| You ask for | What runs | Changes code? |
+| ----------- | --------- | ------------- |
+| A review of one screenshot or a short clip | `mac-assed-review` in evidence mode, no council | No |
+| A review of a whole app from screenshots or a recording | `mac-assed-review` in evidence mode with a council of three | No |
+| A review of code or a diff | `mac-lint`, then `mac-assed-review` | No |
+| Proof that a change works | `mac-app-verify`: quick checks, mac-lint, the running app, captured evidence, one fresh-eyes reviewer | Only to fix what fails |
+| A design pass or a release candidate check | `mac-app-verify`, then `mac-assed-review` with a council and up to three fix rounds | Yes |
+| A hillclimb | `mac-hillclimb`, after it states the cost and you approve it | Yes |
+
+Claude picks the skill from the request. Questions about feel, polish, or whether something is Mac-like go to `mac-assed-review`. Proving a change works, or any Mac app change made without saying how to check it, goes to `mac-app-verify`. `mac-hillclimb` runs only when you ask for a hillclimb, or for many rounds of raising a score or fixing performance. Ask for "no council" or "a council of one" to make a review cheaper.
 
 ## Where each part runs
 
 | Part | Claude Code on the Mac | Cowork or chat |
 | ---- | ---------------------- | -------------- |
-| `mac-assed-review` | Full mode: builds evidence, then reviews | Evidence mode: reviews screenshots and logs already in `.mstack/evidence/` |
+| `mac-assed-review` | Full mode: builds evidence, then reviews | Evidence mode: reviews pasted screenshots and recordings, or evidence already in `.mstack/evidence/` |
 | `mac-lint` (in `mac-assed-review`) | Yes | Yes. Needs only Python 3 and the source |
 | `mac-app-verify` | Yes, needs Xcode and permissions | No. Hands off to Claude Code |
-| `mac-hillclimb` | Yes, for long runs use a kept-awake terminal or a local routine | No. Hands off to Claude Code |
-| `lint-confirmer`, `recording-reader`, `capture-checker`, and `doc-citer` agents | Yes, on Haiku | Load in Cowork, but whether the model setting is honored there is not documented. The skill does the same work inline when subagents are unavailable |
+| `mac-hillclimb` | Yes. For long runs use a kept-awake terminal or a local routine | No. Hands off to Claude Code |
+| Haiku agents (`lint-confirmer`, `recording-reader`, `capture-checker`, `doc-citer`) | Yes, on Haiku | Load in Cowork, but whether the model setting is honored there is not documented. The skills do the same work inline when subagents are unavailable |
 | `council-reviewer` agent | Parallel, one model per dispatch | Loads in Cowork, but model choice per subagent is not documented. Falls back to sequential passes in chat |
 
 The split follows from how those surfaces work. Cowork's shell runs in a cloud sandbox or a Linux VM, never in macOS on your Mac, so `xcodebuild`, `screencapture`, `osascript`, and `xctrace` cannot run there. Computer use acts on the real desktop but cannot type into Terminal or Xcode.
 
-## Reviewing pasted screenshots and recordings
-
-Paste or attach screenshots or a screen recording and ask for a review. Recordings need `ffmpeg` (`brew install ffmpeg` on the Mac) to extract frames. `mac-assed-review` scores them in any surface, with no build and no Mac shell needed. One screenshot cannot show menus, keyboard behavior, resizing, or performance, so those lenses are marked "not evidenced" and the report lists which extra shots would settle them. When images exist only inline in a conversation, the subagent council may not be able to see them, so the review falls back to sequential passes in the main thread and says so.
-
 ## What is inside
 
-- `mac-assed-review`: reviewer skill with the Mac lenses, screenshot and screen recording input, a council scoring step with a fallback ladder, and a report in a dry first-person review voice followed by a fix list, a prompt for your coding agent, and a scorecard. A `MAC_RULES.md` file learns from misses. It absorbs the former standalone `mac-assed-checker` skill
-- `mac-lint`: static pass over Swift source, in `mac-assed-review/scripts/`. Flags missing Mac affordances, iOS-only APIs, hard-coded colors and fonts, and invented SwiftUI names, gated on the deployment target. Prints `file:line` findings and a 0 to 100 score, and exits 1 only on invented APIs. Run `mac-lint.sh --help` for options, and `scripts/tests/run_tests.py` to test it
-- `mac-app-verify`: verification loop with a preflight check, a `verify.sh` template, a `FEATURES.md` feature map, and evidence folders
-- `mac-hillclimb`: multi-round loops for design (council scores per dimension, before and after cards) and performance (measure first, one change at a time), with stop conditions, a cost check up front, one commit per change, three attempts per item before it is marked blocked, two metrics per round (council and mac-lint, neither may drop), a fix log that feeds `MAC_RULES.md`, and resumable state
-- `council-reviewer`: read-only subagent that scores screens from 1 to 10 on each dimension and reports the model it ran on
-- `lint-confirmer`: read-only subagent on Haiku that checks mac-lint warnings against the source and marks each confirmed, false positive, intentional, or unsure. Dispatched when a run has more than about 10 warnings
-- `recording-reader`: subagent on Haiku that turns a screen recording into a timestamped timeline with frame paths, using `extract-frames.sh` (contact sheets plus a time index). Dispatched for recordings longer than about 20 seconds. Describes, never judges
-- `capture-checker`: read-only subagent on Haiku that rejects misleading screenshots (inactive window, blank panes from a missing Screen Recording grant, the wrong window or appearance, a blocking alert) before review, and notes unrequested focus rings, needless scroll bars, and empty bands under short content
-- `doc-citer`: subagent on Haiku that checks findings and API claims against Apple's documentation data (API reference and Human Interface Guidelines) and returns a `Page › Heading` citation and the macOS version an API needs, or marks the claim as not found so the reviewer labels it judgment
+### Skills
 
-## Which skill runs when
+- `mac-assed-review`: judges a Mac app from screenshots, recordings, diffs, code, or the running app. Fourteen lenses weighted by app type, a council scoring step with a fallback ladder, and a report in a dry first-person review voice followed by a fix list, a prompt for your coding agent, and a scorecard. A `MAC_RULES.md` file in your project learns from misses
+- `mac-app-verify`: the verification loop. A preflight check, a `verify.sh` template that builds, launches, drives, and captures the app, a `FEATURES.md` feature map, and evidence folders
+- `mac-hillclimb`: multi-round loops for design (council scores per dimension, before and after cards) and performance (measure first, one change at a time). Stop conditions, a cost check up front, one commit per change, three attempts per item before it is marked blocked, two metrics per round (council and mac-lint, neither may drop), a fix log that feeds `MAC_RULES.md`, and resumable state
 
-Claude picks the skill from what you ask. `mac-assed-review` covers questions about feel, polish, or whether something is Mac-like, and any screenshot, recording, or diff to critique. `mac-app-verify` covers proving a change works, and runs after any Mac app change. `mac-hillclimb` runs only when you ask for a hillclimb, or for many rounds of raising a score or fixing performance. A design pass or release candidate uses `mac-app-verify` for a clean build and screenshots, then `mac-assed-review` with a council. Outside Claude Code on the Mac, verify and hillclimb hand off and offer a review of existing evidence instead.
+### Agents
 
-## Requirements for the runtime half
+| Agent | Model | Job | Dispatched when |
+| ----- | ----- | --- | --------------- |
+| `council-reviewer` | Session model | Scores screens 1 to 10 per dimension, independently | Whole-app reviews, design passes, release candidates, hillclimbs |
+| `lint-confirmer` | Haiku | Marks each mac-lint warning confirmed, false positive, intentional, or unsure, by reading the source | More than about 10 warnings, or new findings in a hillclimb |
+| `recording-reader` | Haiku | Turns a recording into a timestamped timeline with frame paths | Recordings longer than about 20 seconds |
+| `capture-checker` | Haiku | Rejects misleading screenshots before review, and notes three common snapshot bugs | More than about six screenshots |
+| `doc-citer` | Haiku | Checks claims against Apple's documentation data and returns `Page › Heading` citations and API availability | More than about three claims that rest on Apple guidance |
+
+All agents are read-only except `recording-reader`, which writes frames, and `doc-citer`, which fetches web pages. Each reports the model it actually ran on. The Haiku agents describe or check; they never judge or score.
+
+### Scripts
+
+| Script | Where | What it does |
+| ------ | ----- | ------------ |
+| `mac-lint.sh` | `skills/mac-assed-review/scripts/` | Static pass over Swift source: missing Mac affordances, iOS-only APIs, hard-coded colors and fonts, invented SwiftUI names. Prints `file:line` findings and a 0 to 100 score; exits 1 only on invented APIs, or on new findings with `--baseline` and `--fail-on-new` |
+| `extract-frames.sh` | `skills/mac-assed-review/scripts/` | Turns a recording into frames, 16-frame contact sheets, and an index of frame times |
+| `preflight.sh` | `skills/mac-app-verify/scripts/` | Prints JSON saying whether this shell can run verification; exits 0 only when ready |
+| `verify.template.sh` | `skills/mac-app-verify/scripts/` | Copied into your project as `scripts/verify.sh`; builds, launches, drives, and captures into `.mstack/evidence/` |
+
+## Requirements
+
+For review and mac-lint, anywhere: Python 3, and `ffmpeg` for recordings (`brew install ffmpeg` on the Mac).
+
+For verification and hillclimbs, on the Mac:
 
 - macOS 14 or later
 - Xcode, with the command line tools selected (`xcode-select -p` prints a path)
 - Screen Recording and Accessibility permission granted to the host app. Permissions belong to the process that starts the shell: Terminal or iTerm for the CLI, Claude Desktop for the Code tab
 - Claude Code, in a terminal or in the desktop app's Code tab
 
-Run `scripts/preflight.sh` (in the `mac-app-verify` skill folder) to check all of this. It prints JSON and exits 0 only when ready. `screen_capture: capture_ok` means the capture command ran. It does not prove Screen Recording is granted, so check that the first real capture shows the app window.
+Run `skills/mac-app-verify/scripts/preflight.sh` to check all of this. `screen_capture: capture_ok` means the capture command ran. It does not prove Screen Recording is granted, so check that the first real capture shows the app window.
 
 ## Install
 
-Upload `mstack.zip` in Customize, then Plugins, then Add, then Upload plugin. Or add the plugin folder from a Git repository as a marketplace. The upload handler accepts `.zip`, so use the zip, not a renamed `.plugin` file. Skills install on your account and appear in Claude Code as synced plugin skills at the next session start.
+Build the zip from the repository root, which packages only tracked files:
+
+```bash
+git archive --format=zip -o ../mstack.zip HEAD
+```
+
+Then upload `mstack.zip` in Customize, then Plugins, then Add, then Upload plugin. The upload handler accepts `.zip`, so use the zip, not a renamed `.plugin` file. Skills install on your account and appear in Claude Code as synced plugin skills at the next session start. Installing straight from this repository as a marketplace needs a `marketplace.json`, which is not included yet.
+
+## Testing the plugin
+
+```bash
+python3 skills/mac-assed-review/scripts/tests/run_tests.py
+claude plugin validate .
+```
+
+The first runs mac-lint against two sample projects, one iOS-flavored and one Mac-assed, and checks suppressions, baselines, and target gating. The second checks the plugin's structure.
+
+## Configuring mac-lint in your project
+
+Suppress a finding on one line, or the line after a comment:
+
+```swift
+.shadow(color: .black.opacity(0.08), radius: 4) // mac-lint: ignore mac-color-bw (intentional shadow)
+```
+
+Or add `.mac-lint.json` at the project root:
+
+```json
+{
+  "target": "27.0",
+  "disable": ["mac-offset"],
+  "exclude": ["Generated/"]
+}
+```
+
+Rule ids, fixes, and weights live in `skills/mac-assed-review/references/mac-lint/rules.json`.
 
 ## Long runs
 
 Run hillclimbs in Claude Code under `caffeinate -i` with `tmux`, or as a local routine in the Code tab with "Keep computer awake" on. Closing the lid still sleeps the Mac. State is saved in `.mstack/hillclimb/state.json`, so a new session resumes where the last one stopped.
+
+## Files the plugin creates in your project
+
+- `scripts/verify.sh`, `scripts/mstack-preflight.sh`, and `VERIFY.md`
+- `FEATURES.md` (the feature map and command map)
+- `MAC_RULES.md`
+- `.mac-lint.json` (optional) and `.mstack/lint.json` reports
+- `.mstack/evidence/`, `.mstack/build/`, and for hillclimbs `.mstack/hillclimb/state.json`, `.mstack/hillclimb/log.md`, `.mstack/hillclimb/lint-baseline.json`, and `.mstack/FIXLOG.md`
 
 ## Ideas it borrows
 
@@ -58,19 +129,13 @@ Run hillclimbs in Claude Code under `caffeinate -i` with `tmux`, or as a local r
 - Brent Simmons's September 2026 post on stock Mac UI: custom controls pass when they stay clear and keep standard behavior
 - David Smith's "Apple-like" craft principles, for the restraint and defaults lens
 - yigitkonur/plugin-swiftui (MIT): the missing-affordance smell list, deployment-target floors, and invented-API list that mac-lint's rules are adapted from
+- ehmo/platform-design-skills, dickwu/apple-design-skill, and rshankras/claude-code-apple-skills (all MIT): lens additions for macOS conventions, content and writing, and Mac VoiceOver
+- daveebbelaar/bama (MIT): the snapshot checks that `capture-checker` applies, and the hillclimb's loop limits and fix log
 - pstack by Lauren Tan: verification as infrastructure, evidence before "done", independent review, and turning recurring misses into rules
 - The tstack flow described on MacStories: say what done looks like, quick checks first, run the real surface, fresh-eyes review, a stamped report, and a written rule for each miss
 - The council-of-models design pass, shown on MacStories as before and after cards with overall and per-dimension scores
 - Performance hillclimbs, which the MacStories write-up describes as expensive and worth it for an app that never drops frames
 
-## Files the plugin creates in your project
-
-- `scripts/verify.sh`, `scripts/mstack-preflight.sh`, and `VERIFY.md`
-- `FEATURES.md`
-- `MAC_RULES.md`
-- `.mac-lint.json` (optional: rules to disable, the target, paths to exclude) and `.mstack/lint.json` reports
-- `.mstack/evidence/`, `.mstack/build/`, and for hillclimbs `.mstack/hillclimb/state.json`, `.mstack/hillclimb/log.md`, `.mstack/hillclimb/lint-baseline.json`, and `.mstack/FIXLOG.md`
-
 ## Known unknowns
 
-These were not documented at the time of writing, so test them in your own account: per-subagent model choice and concurrency limits in Cowork, whether plugin hooks run on your Mac during a cloud Cowork session, and a maximum Cowork task runtime.
+These were not documented at the time of writing, so test them in your own account: whether Cowork honors an agent's `model` setting, per-subagent concurrency limits in Cowork, whether plugin hooks run on your Mac during a cloud Cowork session, and a maximum Cowork task runtime.
