@@ -80,13 +80,20 @@ Run `skills/mac-app-verify/scripts/preflight.sh` to check all of this. `screen_c
 
 ## Install
 
-Build the zip from the repository root, which packages only tracked files:
+From GitHub, in Claude Code. This repository is also a marketplace named `theappletech`, so new versions arrive as updates:
+
+```bash
+claude plugin marketplace add theappletech/mstack
+claude plugin install mstack@theappletech
+```
+
+As a file, for Claude on the web or desktop: build the zip from the repository root, which packages only tracked files:
 
 ```bash
 git archive --format=zip -o ../mstack.zip HEAD
 ```
 
-Then upload `mstack.zip` in Customize, then Plugins, then Add, then Upload plugin. The upload handler accepts `.zip`. A `.plugin` file of the same contents, sent in a Claude chat, shows an install card instead. Skills install on your account and appear in Claude Code as synced plugin skills at the next session start. Installing straight from this repository as a marketplace needs a `marketplace.json`, which is not included yet.
+Then upload `mstack.zip` in Customize, then Plugins, then Add, then Upload plugin. The upload handler accepts `.zip`. A `.plugin` file of the same contents, sent in a Claude chat, shows an install card instead. Skills install on your account and appear in Claude Code as synced plugin skills at the next session start.
 
 ## Testing the plugin
 
@@ -144,6 +151,10 @@ Run hillclimbs in Claude Code under `caffeinate -i` with `tmux`, or as a local r
 - The tstack flow described on MacStories: say what done looks like, quick checks first, run the real surface, fresh-eyes review, a stamped report, and a written rule for each miss
 - The council-of-models design pass, shown on MacStories as before and after cards with overall and per-dimension scores
 - Performance hillclimbs, which the MacStories write-up describes as expensive and worth it for an app that never drops frames
+
+## License notices
+
+mstack adapts ideas from several MIT-licensed projects. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists each one, what was used, and its copyright line.
 
 ## Known unknowns
 

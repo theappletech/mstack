@@ -206,8 +206,8 @@ Everything a skill hands to another skill, an agent, or a later session goes thr
 - Hooks, when added, go in `hooks/hooks.json`. Plugin agents ignore `hooks`, `mcpServers`, and `permissionMode` in their frontmatter.
 - `council-reviewer` stays read-only and keeps the council ladder.
 - Never call a UI result verified when it was not run.
-- Distribute as a `.zip` built from tracked files.
-- Writing style across skills and docs: no em dashes, no all-caps emphasis, plain language.
+- Distribute as a `.zip` or `.plugin` built from tracked files with `git archive`, or through the marketplace in `.claude-plugin/marketplace.json`. Keep the marketplace entry's `name` equal to the `name` in `plugin.json`, and keep the version only in `plugin.json`.
+- Writing style across skills and docs: no em dashes, no all-caps emphasis, plain language. License text in `THIRD_PARTY_NOTICES.md` is the one exception and stays verbatim.
 - Scripts stay compatible with the macOS defaults: bash 3.2 and Python 3.9.
 
 ## Extending mstack
@@ -229,4 +229,4 @@ From the findings brief, still to do:
 - **Snapshot mode and hang fixes** (item 1): capture the app's own window with `screencapture -l` instead of the full screen, run against a seeded store in `/tmp`, clear saved application state first, and wake the display. `verify.template.sh` still captures the full screen today. Needs the Mac to test.
 - **Self-test and menu audit** (item 2): a `--selftest` launch flag, a menu audit that walks `NSApp.mainMenu` against the command map in `FEATURES.md`, and real key events in tests. Needs the Mac, and code in the app itself.
 - **Local HIG cache** (item 7): a script that saves Human Interface Guidelines pages as Markdown under `.mstack/hig-cache/` for `doc-citer`.
-- **Packaging** (item 8): `THIRD_PARTY_NOTICES.md` for the MIT sources, a version bump, a `marketplace.json` for installing from the repository, and `claude plugin validate`.
+- **Validation on the Mac**: run `claude plugin validate .` and a marketplace install (`claude plugin marketplace add theappletech/mstack`) once, since neither can run from Cowork.

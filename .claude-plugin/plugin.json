@@ -1,6 +1,6 @@
 {
   "name": "mstack",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Develop native macOS apps that feel like Mac apps: Mac-assed review from screenshots, recordings, diffs, or code, plus verification loops and hillclimbs that prove changes with evidence.",
   "author": {
     "name": "Ben Snyder"

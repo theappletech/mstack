@@ -1,0 +1,14 @@
+{
+  "name": "theappletech",
+  "description": "Ben Snyder's Claude plugins for building native Mac apps",
+  "owner": {
+    "name": "Ben Snyder"
+  },
+  "plugins": [
+    {
+      "name": "mstack",
+      "source": "./",
+      "description": "Develop native macOS apps that feel like Mac apps: Mac-assed review from screenshots, recordings, diffs, or code, plus verification loops and hillclimbs that prove changes with evidence."
+    }
+  ]
+}
