@@ -207,7 +207,7 @@ Everything a skill hands to another skill, an agent, or a later session goes thr
 - `council-reviewer` stays read-only and keeps the council ladder.
 - Never call a UI result verified when it was not run.
 - Distribute as a `.zip` or `.plugin` built from tracked files with `git archive`, or through the marketplace in `.claude-plugin/marketplace.json`. Keep the marketplace entry's `name` equal to the `name` in `plugin.json`, and keep the version only in `plugin.json`.
-- Writing style across skills and docs: no em dashes, no all-caps emphasis, plain language. License text in `THIRD_PARTY_NOTICES.md` is the one exception and stays verbatim.
+- Writing style across skills and docs: no em dashes, no all-caps emphasis, plain language. License text in `LICENSE` and `THIRD_PARTY_NOTICES.md` is the one exception and stays verbatim.
 - Scripts stay compatible with the macOS defaults: bash 3.2 and Python 3.9.
 
 ## Extending mstack

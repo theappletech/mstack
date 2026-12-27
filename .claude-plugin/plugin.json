@@ -6,6 +6,7 @@
     "name": "Ben Snyder"
   },
   "repository": "https://github.com/theappletech/mstack",
+  "license": "MIT",
   "keywords": [
     "macos",
     "swiftui",
