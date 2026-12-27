@@ -152,7 +152,9 @@ Run hillclimbs in Claude Code under `caffeinate -i` with `tmux`, or as a local r
 - The council-of-models design pass, shown on MacStories as before and after cards with overall and per-dimension scores
 - Performance hillclimbs, which the MacStories write-up describes as expensive and worth it for an app that never drops frames
 
-## License notices
+## License
+
+mstack is licensed under the [MIT License](LICENSE). You can use, change, and share it, as long as you keep the copyright and license notice.
 
 mstack adapts ideas from several MIT-licensed projects. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists each one, what was used, and its copyright line.
 
